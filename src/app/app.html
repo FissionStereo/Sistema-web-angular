@@ -1,0 +1,465 @@
+<div class="app-shell" [class.compact]="compactMode()">
+  <aside class="sidebar" aria-label="Navegacion principal">
+    <div class="brand">
+      <span class="brand-mark">SG</span>
+      <div>
+        <strong>Sistema Gestion</strong>
+        <span>Angular operativo</span>
+      </div>
+    </div>
+
+    <nav class="nav-stack">
+      @for (section of sections; track section.id) {
+        <button
+          type="button"
+          class="nav-item"
+          [class.active]="activeSection() === section.id"
+          (click)="setSection(section.id)"
+        >
+          <span class="nav-glyph" aria-hidden="true">{{ section.label.slice(0, 1) }}</span>
+          <span>
+            <strong>{{ section.label }}</strong>
+            <small>{{ section.hint }}</small>
+          </span>
+        </button>
+      }
+    </nav>
+
+    <section class="sidebar-summary" aria-label="Estado rapido">
+      <p class="eyebrow">Operacion</p>
+      <strong>{{ activeOrders() }} pedidos activos</strong>
+      <span>{{ lowStockProducts().length }} alertas de inventario</span>
+      <div class="summary-meter" aria-hidden="true">
+        <span [style.width.%]="urgencyScore()"></span>
+      </div>
+    </section>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="title-block">
+        <p class="eyebrow">Sistema web Angular</p>
+        <h1>Gestion comercial y operativa</h1>
+        <p>
+          Control central para pedidos, existencias, clientes y seguimiento diario del equipo.
+        </p>
+      </div>
+
+      <div class="top-actions">
+        <div class="quick-actions" aria-label="Acciones rapidas">
+          <button type="button" class="quick-button" (click)="setSection('pedidos')">
+            <span aria-hidden="true">+</span>
+            Pedido
+          </button>
+          <button type="button" class="quick-button" (click)="setSection('inventario')">
+            <span aria-hidden="true">#</span>
+            Stock
+          </button>
+          <button type="button" class="quick-button" (click)="setCompactMode(!compactMode())">
+            <span aria-hidden="true">{{ compactMode() ? '>' : '<' }}</span>
+            {{ compactMode() ? 'Amplio' : 'Compacto' }}
+          </button>
+        </div>
+
+        <label class="search-field">
+          <span>Buscar</span>
+          <input
+            type="search"
+            placeholder="Cliente, servicio o responsable"
+            [ngModel]="searchTerm()"
+            (ngModelChange)="updateSearch($event)"
+          />
+        </label>
+
+        <button type="button" class="ghost-button" (click)="resetData()">Restablecer</button>
+      </div>
+    </header>
+
+    <section class="metric-grid" aria-label="Indicadores principales">
+      <article class="metric-card revenue">
+        <span class="metric-icon" aria-hidden="true">$</span>
+        <span class="metric-label">Ingresos gestionados</span>
+        <strong>{{ totalRevenue() | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>{{ orders().length }} pedidos registrados</small>
+      </article>
+
+      <article class="metric-card process">
+        <span class="metric-icon" aria-hidden="true">%</span>
+        <span class="metric-label">Pedidos abiertos</span>
+        <strong>{{ activeOrders() | number }}</strong>
+        <small>{{ deliveryRate() | percent: '1.0-0' }} entregados</small>
+      </article>
+
+      <article class="metric-card stock">
+        <span class="metric-icon" aria-hidden="true">#</span>
+        <span class="metric-label">Valor inventario</span>
+        <strong>{{ inventoryValue() | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>{{ stockHealth() | percent: '1.0-0' }} saludable</small>
+      </article>
+
+      <article class="metric-card clients">
+        <span class="metric-icon" aria-hidden="true">@</span>
+        <span class="metric-label">Clientes activos</span>
+        <strong>{{ activeClients() | number }}</strong>
+        <small>{{ clients().length }} cuentas totales</small>
+      </article>
+    </section>
+
+    @if (activeSection() === 'resumen') {
+      <section class="content-grid">
+        <article class="panel hero-panel">
+          <div>
+            <p class="eyebrow">Dashboard ejecutivo</p>
+            <h2>Vista de control</h2>
+            <p>El sistema prioriza lo que necesita accion hoy: pedidos abiertos, stock bajo y clientes activos.</p>
+          </div>
+          <div class="radial-widget" [style.--score]="urgencyScore()" aria-label="Nivel de atencion">
+            <strong>{{ urgencyScore() }}</strong>
+            <span>atencion</span>
+          </div>
+        </article>
+
+        <article class="panel wide-panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Pipeline</p>
+              <h2>Estado de pedidos</h2>
+            </div>
+            <span class="soft-tag">{{ deliveryRate() | percent: '1.0-0' }} entregado</span>
+          </div>
+
+          <div class="pipeline-list">
+            @for (item of statusSummary(); track item.status) {
+              <div class="pipeline-row">
+                <div class="pipeline-label">
+                  <strong>{{ item.status }}</strong>
+                  <span>{{ item.count }} pedidos</span>
+                </div>
+                <div class="pipeline-bar" aria-hidden="true">
+                  <span [style.width.%]="item.percent"></span>
+                </div>
+                <strong>{{ item.amount | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</strong>
+              </div>
+            }
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Prioridad</p>
+              <h2>Siguientes acciones</h2>
+            </div>
+          </div>
+
+          <div class="action-list">
+            @for (item of nextActions(); track item.label) {
+              <div class="action-item">
+                <strong>{{ item.value }}</strong>
+                <span>{{ item.label }}</span>
+                <small>{{ item.detail }}</small>
+              </div>
+            }
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Alertas</p>
+              <h2>Stock critico</h2>
+            </div>
+          </div>
+
+          <div class="alert-stack">
+            @for (product of lowStockProducts(); track product.id) {
+              <div class="alert-item">
+                <div>
+                  <strong>{{ product.name }}</strong>
+                  <span>{{ product.stock }} disponibles, minimo {{ product.min }}</span>
+                </div>
+                <button type="button" (click)="setSection('inventario')">Revisar</button>
+              </div>
+            } @empty {
+              <div class="empty-state">No hay productos bajo el minimo.</div>
+            }
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Agenda</p>
+              <h2>Proximos vencimientos</h2>
+            </div>
+          </div>
+
+          <div class="timeline-list">
+            @for (order of upcomingOrders(); track order.id) {
+              <button type="button" class="timeline-item" (click)="setSection('pedidos')">
+                <span>{{ order.due.slice(5) }}</span>
+                <strong>{{ order.client }}</strong>
+                <small>{{ order.service }}</small>
+              </button>
+            }
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Inventario</p>
+              <h2>Mayor valor</h2>
+            </div>
+          </div>
+
+          <div class="mini-chart">
+            @for (product of topProducts(); track product.id) {
+              <button type="button" class="chart-row" (click)="setSection('inventario')">
+                <span>{{ product.name }}</span>
+                <div aria-hidden="true">
+                  <i [style.width.%]="stockLevel(product)"></i>
+                </div>
+                <strong>{{ product.stock * product.cost | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</strong>
+              </button>
+            }
+          </div>
+        </article>
+      </section>
+    } @else if (activeSection() === 'pedidos') {
+      <section class="section-panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Gestion comercial</p>
+            <h2>Pedidos</h2>
+          </div>
+
+          <label class="filter-control">
+            <span>Estado</span>
+            <select [ngModel]="statusFilter()" (ngModelChange)="updateStatusFilter($event)">
+              <option value="Todos">Todos</option>
+              @for (status of statuses; track status) {
+                <option [value]="status">{{ status }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <form class="entry-form orders-form" (ngSubmit)="addOrder()">
+          <label>
+            <span>Cliente</span>
+            <input name="orderClient" type="text" [(ngModel)]="orderDraft.client" required />
+          </label>
+          <label>
+            <span>Servicio</span>
+            <input name="orderService" type="text" [(ngModel)]="orderDraft.service" required />
+          </label>
+          <label>
+            <span>Responsable</span>
+            <input name="orderOwner" type="text" [(ngModel)]="orderDraft.owner" />
+          </label>
+          <label>
+            <span>Monto</span>
+            <input name="orderAmount" type="number" min="1" [(ngModel)]="orderDraft.amount" required />
+          </label>
+          <label>
+            <span>Fecha limite</span>
+            <input name="orderDue" type="date" [(ngModel)]="orderDraft.due" required />
+          </label>
+          <button type="submit" class="primary-button"><span aria-hidden="true">+</span> Registrar pedido</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pedido</th>
+                <th>Responsable</th>
+                <th>Monto</th>
+                <th>Entrega</th>
+                <th>Estado</th>
+                <th aria-label="Acciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of filteredOrders(); track order.id) {
+                <tr>
+                  <td>
+                    <strong>{{ order.client }}</strong>
+                    <span>{{ order.service }}</span>
+                  </td>
+                  <td>{{ order.owner }}</td>
+                  <td>{{ order.amount | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</td>
+                  <td>{{ order.due }}</td>
+                  <td>
+                    <select
+                      class="status-select"
+                      [name]="'status-' + order.id"
+                      [ngModel]="order.status"
+                      (ngModelChange)="changeOrderStatus(order.id, $event)"
+                    >
+                      @for (status of statuses; track status) {
+                        <option [value]="status">{{ status }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="icon-action danger"
+                      title="Eliminar pedido"
+                      aria-label="Eliminar pedido"
+                      (click)="removeOrder(order.id)"
+                    >
+                      x
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">
+                    <div class="empty-state">No hay pedidos para ese filtro.</div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else if (activeSection() === 'inventario') {
+      <section class="section-panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Control de stock</p>
+            <h2>Inventario</h2>
+          </div>
+          <span class="soft-tag">{{ lowStockProducts().length }} alertas</span>
+        </div>
+
+        <form class="entry-form inventory-form" (ngSubmit)="addProduct()">
+          <label>
+            <span>Producto</span>
+            <input name="productName" type="text" [(ngModel)]="productDraft.name" required />
+          </label>
+          <label>
+            <span>Categoria</span>
+            <input name="productCategory" type="text" [(ngModel)]="productDraft.category" />
+          </label>
+          <label>
+            <span>Stock</span>
+            <input name="productStock" type="number" min="0" [(ngModel)]="productDraft.stock" />
+          </label>
+          <label>
+            <span>Minimo</span>
+            <input name="productMin" type="number" min="0" [(ngModel)]="productDraft.min" />
+          </label>
+          <label>
+            <span>Costo</span>
+            <input name="productCost" type="number" min="1" [(ngModel)]="productDraft.cost" />
+          </label>
+          <button type="submit" class="primary-button"><span aria-hidden="true">+</span> Agregar producto</button>
+        </form>
+
+        <div class="product-grid">
+          @for (product of products(); track product.id) {
+            <article class="product-card" [class.warning]="product.stock <= product.min">
+              <div class="product-head">
+                <div>
+                  <strong>{{ product.name }}</strong>
+                  <span>{{ product.category }}</span>
+                </div>
+                <span class="stock-pill">{{ product.stock <= product.min ? 'Bajo' : 'OK' }}</span>
+              </div>
+
+              <div class="stock-meter" aria-hidden="true">
+                <span [style.width.%]="stockLevel(product)"></span>
+              </div>
+
+              <div class="product-meta">
+                <span>Stock: {{ product.stock }}</span>
+                <span>Min: {{ product.min }}</span>
+                <span>{{ product.cost | currency: 'PEN' : 'symbol-narrow' : '1.0-0' }}</span>
+              </div>
+
+              <div class="stock-controls">
+                <button type="button" (click)="adjustStock(product.id, -1)" aria-label="Disminuir stock">
+                  -
+                </button>
+                <output>{{ product.stock }}</output>
+                <button type="button" (click)="adjustStock(product.id, 1)" aria-label="Aumentar stock">
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="icon-action danger"
+                  title="Eliminar producto"
+                  aria-label="Eliminar producto"
+                  (click)="removeProduct(product.id)"
+                >
+                  x
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="section-panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Relacion comercial</p>
+            <h2>Clientes</h2>
+          </div>
+          <span class="soft-tag">{{ activeClients() }} activos</span>
+        </div>
+
+        <form class="entry-form clients-form" (ngSubmit)="addClient()">
+          <label>
+            <span>Cliente</span>
+            <input name="clientName" type="text" [(ngModel)]="clientDraft.name" required />
+          </label>
+          <label>
+            <span>Contacto</span>
+            <input name="clientContact" type="email" [(ngModel)]="clientDraft.contact" required />
+          </label>
+          <label>
+            <span>Segmento</span>
+            <input name="clientSegment" type="text" [(ngModel)]="clientDraft.segment" />
+          </label>
+          <button type="submit" class="primary-button"><span aria-hidden="true">+</span> Agregar cliente</button>
+        </form>
+
+        <div class="client-list">
+          @for (client of clients(); track client.id) {
+            <article class="client-row">
+              <span class="client-avatar" aria-hidden="true">{{ client.name.slice(0, 1) }}</span>
+              <div class="client-main">
+                <strong>{{ client.name }}</strong>
+                <span>{{ client.contact }}</span>
+              </div>
+              <span class="client-segment">{{ client.segment }}</span>
+              <span class="client-date">Ultimo pedido: {{ client.lastOrder }}</span>
+              <button
+                type="button"
+                class="status-toggle"
+                [class.off]="!client.active"
+                (click)="toggleClient(client.id)"
+              >
+                {{ client.active ? 'Activo' : 'Inactivo' }}
+              </button>
+              <button
+                type="button"
+                class="icon-action danger"
+                title="Eliminar cliente"
+                aria-label="Eliminar cliente"
+                (click)="removeClient(client.id)"
+              >
+                x
+              </button>
+            </article>
+          }
+        </div>
+      </section>
+    }
+  </main>
+</div>
